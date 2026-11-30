@@ -55,6 +55,63 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   );
 }
 
+export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      className={cn(
+        "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground",
+        "focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent",
+        "aria-[invalid=true]:border-danger",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Label + control + error message, wired up for screen readers. */
+export function FormField({
+  label,
+  htmlFor,
+  error,
+  hint,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  error?: string;
+  hint?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("space-y-1.5", className)}>
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+      {error ? (
+        <p id={`${htmlFor}-error`} className="text-sm text-danger">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function FormMessage({ state }: { state: { ok: boolean; error?: string; message?: string } | null }) {
+  if (!state) return null;
+  if (!state.ok && state.error) {
+    return (
+      <p className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger" role="alert">
+        {state.error}
+      </p>
+    );
+  }
+  return null;
+}
+
 export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea

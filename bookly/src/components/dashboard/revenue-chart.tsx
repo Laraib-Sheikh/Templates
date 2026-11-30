@@ -13,11 +13,13 @@ const PAD = { top: 16, right: 12, bottom: 28, left: 48 };
  * Dependency-free SVG area chart with a hover crosshair and tooltip.
  * Colors come from the `--brand` token, so it follows light/dark mode.
  */
-export function RevenueChart({ data }: { data: Point[] }) {
+export function RevenueChart({ data, year }: { data: Point[]; year: string }) {
   const [active, setActive] = useState<number | null>(null);
   const gradientId = useId();
 
-  const max = Math.ceil(Math.max(...data.map((d) => d.value)) / 10000) * 10000;
+  const peak = Math.max(...data.map((d) => d.value));
+  const step = peak > 20000 ? 10000 : 1000;
+  const max = Math.max(step, Math.ceil(peak / step) * step);
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
   const x = (i: number) => PAD.left + (i / (data.length - 1)) * innerW;
@@ -134,7 +136,7 @@ export function RevenueChart({ data }: { data: Point[] }) {
             transform: `translateX(${active > data.length / 2 ? "calc(-100% - 12px)" : "12px"})`,
           }}
         >
-          <p className="text-muted-foreground">{point.month} 2026</p>
+          <p className="text-muted-foreground">{point.month} {year}</p>
           <p className="mt-0.5 font-semibold text-foreground">{formatCurrency(point.value)}</p>
         </div>
       )}

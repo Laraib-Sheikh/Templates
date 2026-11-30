@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
-import { clients } from "@/lib/data";
-import { PageHeader } from "@/components/dashboard/page-header";
+import { requireBusiness } from "@/lib/server/auth";
+import { getClients } from "@/lib/server/queries";
 import { ClientsTable } from "./clients-table";
 
 export const metadata: Metadata = { title: "Clients" };
 
-export default function ClientsPage() {
-  return (
-    <>
-      <PageHeader title="Clients" description="Everyone who has booked with you, their visits and spend." />
-      <ClientsTable clients={clients} />
-    </>
-  );
+export default async function ClientsPage({ searchParams }: PageProps<"/dashboard/clients">) {
+  const { business } = await requireBusiness();
+  const { q } = await searchParams;
+  return <ClientsTable key={String(q ?? "")} clients={await getClients(business.id)} initialQuery={typeof q === "string" ? q : ""} />;
 }

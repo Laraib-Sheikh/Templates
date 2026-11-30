@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
+
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
   CreditCard,
   LayoutDashboard,
-  LogOut,
   Menu,
   Search,
   Scissors,
@@ -15,7 +15,6 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { currentUser } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -58,33 +57,25 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function UserCard() {
-  const initials = currentUser.name
-    .split(" ")
-    .map((n) => n[0])
-    .join("");
-  return (
-    <div className="flex items-center gap-3 rounded-lg border border-border p-3">
-      <span className="flex size-9 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-foreground">
-        {initials}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{currentUser.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{currentUser.email}</p>
-      </div>
-      <Link
-        href="/login"
-        aria-label="Log out"
-        className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <LogOut className="size-4" aria-hidden="true" />
-      </Link>
-    </div>
-  );
-}
-
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+/**
+ * App chrome. `userCard` is rendered by the server (it reads the session) and passed in,
+ * so this client component never touches auth itself.
+ */
+export function DashboardShell({
+  children,
+  userCard,
+}: {
+  children: React.ReactNode;
+  userCard: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+
+  function search(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+    router.push(q ? `/dashboard/clients?q=${encodeURIComponent(q)}` : "/dashboard/clients");
+  }
 
   return (
     <div className="flex min-h-screen flex-1">
@@ -92,7 +83,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 border-r border-border bg-card p-4 lg:flex">
         <Logo href="/dashboard" className="px-2 pt-1" />
         <NavLinks />
-        <UserCard />
+        {userCard}
       </aside>
 
       {/* Mobile drawer */}
@@ -116,7 +107,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <NavLinks onNavigate={() => setOpen(false)} />
-            <UserCard />
+            {userCard}
           </aside>
         </div>
       )}
@@ -131,18 +122,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           >
             <Menu className="size-5" />
           </button>
-          <div className="relative max-w-sm flex-1">
+          <form role="search" onSubmit={search} className="relative max-w-sm flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <input
               type="search"
-              placeholder="Search clients or bookings…"
-              aria-label="Search"
+              name="q"
+              placeholder="Search clients…"
+              aria-label="Search clients"
               className="h-9 w-full rounded-lg border border-border bg-muted/50 pr-3 pl-9 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             />
-          </div>
+          </form>
           <div className="ml-auto">
             <ThemeToggle />
           </div>

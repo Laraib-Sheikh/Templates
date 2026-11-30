@@ -9,6 +9,15 @@ export const siteConfig = {
     "Bookly is online booking and scheduling for salons, coaches and clinics. Clients book 24/7, reminders go out automatically, and no-shows drop.",
   url: "https://example.com",
   supportEmail: "hello@example.com",
+  /**
+   * Seeded demo account (created on first run) and the public booking page `/book` shows.
+   * Set to `null` to hide the "Explore the demo" button and skip the demo salon.
+   */
+  demoAccount: {
+    email: "demo@example.com",
+    password: "bookly-demo-2026",
+    slug: "luma-hair-studio",
+  } as { email: string; password: string; slug: string } | null,
   social: {
     twitter: "https://twitter.com",
     instagram: "https://instagram.com",
@@ -32,6 +41,8 @@ export type Plan = {
   features: string[];
   cta: string;
   popular?: boolean;
+  /** Enforced by the app: staff calendars and bookings per month (Infinity = unlimited). */
+  limits: { staff: number; bookingsPerMonth: number };
 };
 
 export const plans: Plan[] = [
@@ -48,6 +59,7 @@ export const plans: Plan[] = [
       "Email reminders",
     ],
     cta: "Start for free",
+    limits: { staff: 1, bookingsPerMonth: 50 },
   },
   {
     id: "studio",
@@ -64,6 +76,7 @@ export const plans: Plan[] = [
     ],
     cta: "Start 14-day trial",
     popular: true,
+    limits: { staff: 5, bookingsPerMonth: Infinity },
   },
   {
     id: "clinic",
@@ -79,6 +92,7 @@ export const plans: Plan[] = [
       "Priority phone support",
     ],
     cta: "Talk to us",
+    limits: { staff: Infinity, bookingsPerMonth: Infinity },
   },
 ];
 

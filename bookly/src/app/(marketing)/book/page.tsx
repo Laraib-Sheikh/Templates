@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { services } from "@/lib/data";
+import { connection } from "next/server";
+import { siteConfig } from "@/config/site";
 import { Container } from "@/components/ui/primitives";
-import { BookingWidget } from "./booking-widget";
+import { BookingSection, BookingSkeleton } from "./booking-section";
 
 export const metadata: Metadata = {
   title: "Book an appointment",
@@ -18,13 +20,20 @@ export default function BookPage() {
             This is what your clients see
           </h1>
           <p className="mt-4 text-lg text-muted-foreground text-pretty">
-            Walk through a booking at our demo salon. Nothing is saved, so click around freely.
+            Walk through a real booking at our demo salon. It lands in the demo account’s calendar.
           </p>
         </div>
         <div className="mt-12">
-          <BookingWidget services={services.filter((s) => s.active)} />
+          <Suspense fallback={<BookingSkeleton />}>
+            <DemoBooking />
+          </Suspense>
         </div>
       </Container>
     </section>
   );
+}
+
+async function DemoBooking() {
+  await connection(); // read the database at request time, not at build time
+  return <BookingSection slug={siteConfig.demoAccount?.slug ?? null} />;
 }

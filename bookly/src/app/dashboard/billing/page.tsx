@@ -1,20 +1,29 @@
 import type { Metadata } from "next";
-import { CreditCard, Download } from "lucide-react";
-import { currentUser, invoices } from "@/lib/data";
+import { CreditCard, Download, Receipt } from "lucide-react";
 import { plans } from "@/config/site";
+import { formatIso } from "@/lib/dates";
 import { formatCurrency } from "@/lib/utils";
-import { Button, LinkButton } from "@/components/ui/button";
+import { requireBusiness } from "@/lib/server/auth";
+import { getInvoices, getUsage } from "@/lib/server/queries";
 import { Badge, Card } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { PlanSwitcher } from "./plan-switcher";
 
 export const metadata: Metadata = { title: "Billing" };
 
-export default function BillingPage() {
-  const plan = plans.find((p) => p.name === currentUser.plan) ?? plans[1];
-  const usage = [
-    { label: "Staff calendars", used: 3, limit: "5", pct: 60 },
-    { label: "SMS reminders this month", used: 640, limit: "1,000", pct: 64 },
-    { label: "Bookings this month", used: 412, limit: "Unlimited", pct: 0 },
+function limitLabel(n: number) {
+  return Number.isFinite(n) ? n.toLocaleString() : "Unlimited";
+}
+
+export default async function BillingPage() {
+  const { business } = await requireBusiness();
+  const plan = plans.find((p) => p.id === business.plan) ?? plans[0];
+  const [usage, invoices] = await Promise.all([getUsage(business.id), getInvoices(business.id)]);
+  const price = business.billingCycle === "yearly" ? plan.yearly : plan.monthly;
+
+  const meters = [
+    { label: "Staff calendars", used: usage.staff, limit: plan.limits.staff },
+    { label: "Bookings this month", used: usage.bookings, limit: plan.limits.bookingsPerMonth },
   ];
 
   return (
@@ -32,93 +41,94 @@ export default function BillingPage() {
               <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
             </div>
             <p className="text-right">
-              <span className="text-3xl font-bold">${plan.monthly}</span>
-              <span className="text-sm text-muted-foreground">/month</span>
+              <span className="text-3xl font-bold">${price}</span>
+              <span className="text-sm text-muted-foreground">/month{price ? `, billed ${business.billingCycle}` : ""}</span>
             </p>
           </div>
           <div className="mt-6 space-y-4">
-            {usage.map((u) => (
-              <div key={u.label}>
-                <div className="flex justify-between text-sm">
-                  <span>{u.label}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {u.used.toLocaleString()} / {u.limit}
-                  </span>
+            {meters.map((u) => {
+              const pct = Number.isFinite(u.limit) ? Math.min(100, Math.round((u.used / u.limit) * 100)) : 0;
+              return (
+                <div key={u.label}>
+                  <div className="flex justify-between text-sm">
+                    <span>{u.label}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {u.used.toLocaleString()} / {limitLabel(u.limit)}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 rounded-full bg-muted">
+                    <div className={pct >= 90 ? "h-2 rounded-full bg-danger" : "h-2 rounded-full bg-brand"} style={{ width: `${pct}%` }} />
+                  </div>
                 </div>
-                <div className="mt-2 h-2 rounded-full bg-muted">
-                  <div className="h-2 rounded-full bg-brand" style={{ width: `${u.pct}%` }} />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <LinkButton href="/pricing">Upgrade plan</LinkButton>
-            <Button variant="ghost">Cancel subscription</Button>
-          </div>
+          <PlanSwitcher plans={plans} current={plan.id} cycle={business.billingCycle} />
         </Card>
 
         <Card className="p-6">
           <h2 className="font-semibold">Payment method</h2>
-          <div className="mt-4 flex items-center gap-3 rounded-lg border border-border p-4">
+          <div className="mt-4 flex items-center gap-3 rounded-lg border border-dashed border-border p-4">
             <div className="flex h-9 w-12 items-center justify-center rounded-md bg-muted">
               <CreditCard className="size-5 text-muted-foreground" aria-hidden="true" />
             </div>
             <div className="text-sm">
-              <p className="font-medium">Visa ending in 4242</p>
-              <p className="text-muted-foreground">Expires 08/2028</p>
+              <p className="font-medium">No card on file</p>
+              <p className="text-muted-foreground">Payments aren’t connected yet.</p>
             </div>
           </div>
-          <Button variant="secondary" className="mt-4 w-full">
-            Update payment method
-          </Button>
           <p className="mt-4 text-xs text-muted-foreground">
-            Next charge of {formatCurrency(plan.monthly)} on December 1, 2026.
+            Connect a payment provider such as Stripe in <code className="font-mono">changePlan</code> (
+            <code className="font-mono">src/app/actions/account.ts</code>) to charge for paid plans.
           </p>
         </Card>
       </div>
 
       <Card className="mt-4">
         <h2 className="border-b border-border p-5 font-semibold">Invoices</h2>
-        <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[480px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-muted-foreground">
-                <th scope="col" className="px-5 py-3 font-medium">Invoice</th>
-                <th scope="col" className="px-5 py-3 font-medium">Date</th>
-                <th scope="col" className="px-5 py-3 font-medium">Status</th>
-                <th scope="col" className="px-5 py-3 text-right font-medium">Amount</th>
-                <th scope="col" className="px-5 py-3"><span className="sr-only">Download</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {invoices.map((inv) => (
-                <tr key={inv.id}>
-                  <td className="px-5 py-3 font-medium">{inv.id}</td>
-                  <td className="px-5 py-3 text-muted-foreground">
-                    {new Date(inv.date + "T00:00:00").toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </td>
-                  <td className="px-5 py-3">
-                    <Badge tone="success">{inv.status}</Badge>
-                  </td>
-                  <td className="px-5 py-3 text-right tabular-nums">{formatCurrency(inv.amount)}</td>
-                  <td className="px-5 py-3 text-right">
-                    <button
-                      type="button"
-                      aria-label={`Download ${inv.id}`}
-                      className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <Download className="size-4" aria-hidden="true" />
-                    </button>
-                  </td>
+        {invoices.length === 0 ? (
+          <div className="flex flex-col items-center py-12 text-center">
+            <Receipt className="size-10 text-muted-foreground" aria-hidden="true" />
+            <p className="mt-3 font-medium">No invoices yet</p>
+            <p className="text-sm text-muted-foreground">Invoices appear here once you’re on a paid plan.</p>
+          </div>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[480px] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-muted-foreground">
+                  <th scope="col" className="px-5 py-3 font-medium">Invoice</th>
+                  <th scope="col" className="px-5 py-3 font-medium">Date</th>
+                  <th scope="col" className="px-5 py-3 font-medium">Status</th>
+                  <th scope="col" className="px-5 py-3 text-right font-medium">Amount</th>
+                  <th scope="col" className="px-5 py-3"><span className="sr-only">Download</span></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {invoices.map((inv) => (
+                  <tr key={inv.id}>
+                    <td className="px-5 py-3 font-medium">{inv.id}</td>
+                    <td className="px-5 py-3 text-muted-foreground">{formatIso(inv.date, { month: "short", day: "numeric", year: "numeric" })}</td>
+                    <td className="px-5 py-3">
+                      <Badge tone={inv.status === "Paid" ? "success" : "neutral"}>{inv.status}</Badge>
+                    </td>
+                    <td className="px-5 py-3 text-right tabular-nums">{formatCurrency(inv.amount)}</td>
+                    <td className="px-5 py-3 text-right">
+                      <a
+                        href={`/dashboard/billing/invoices/${inv.id}`}
+                        download
+                        aria-label={`Download ${inv.id}`}
+                        className="inline-flex rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <Download className="size-4" aria-hidden="true" />
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
     </>
   );

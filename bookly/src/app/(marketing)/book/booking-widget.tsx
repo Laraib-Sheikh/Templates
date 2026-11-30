@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import {
   ArrowLeft,
   CalendarCheck,
@@ -9,21 +9,25 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Loader2,
   Scissors,
 } from "lucide-react";
-import { formatDuration, openingHours, type Service } from "@/lib/data";
+import { createBooking, getSlots } from "@/app/actions/booking";
+import { formatDuration, type Service } from "@/lib/data";
+import { formatMinutes } from "@/lib/dates";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, Input, Label } from "@/components/ui/primitives";
 
 /**
- * Client-side booking flow: service → date → time → confirm.
- * "Today" is the visitor's real date. Replace `isSlotTaken`
- * with real availability from your API.
+ * Client booking flow: service → date → time → confirm.
+ * Availability comes from the server (`getSlots`) and the booking is saved with
+ * `createBooking`, which re-checks the slot so two clients can't take the same time.
  */
 // Used only while the server renders the page; the browser switches to the real date.
 const FALLBACK_TODAY = "2026-01-05";
 const MONTHS_AHEAD = 2;
+const weekdaysSundayFirst = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const steps = ["Service", "Date", "Time", "Confirm"] as const;
 
@@ -70,33 +74,25 @@ function monthCells(year: number, month: number): (Day | null)[] {
   ];
 }
 
-function isClosed(d: Day, today: Day) {
+function isClosed(d: Day, today: Day, closedDays: number[]) {
   const before = utc(d) < utc(today);
-  const sunday = utc(d).getUTCDay() === 0;
-  return before || sunday;
+  return before || closedDays.includes(utc(d).getUTCDay());
 }
 
-function formatTime(hour: number) {
-  const h = Math.floor(hour);
-  const m = Math.round((hour - h) * 60);
-  const suffix = h >= 12 ? "PM" : "AM";
-  return `${((h + 11) % 12) + 1}:${m.toString().padStart(2, "0")} ${suffix}`;
+function toIsoDay(d: Day) {
+  return `${d.year}-${String(d.month + 1).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
 }
 
-/** Deterministic fake availability so the demo looks realistic. */
-function isSlotTaken(d: Day, hour: number) {
-  return (d.day * 7 + Math.round(hour * 2) * 3) % 5 === 0;
-}
+const formatTime = (min: number) => formatMinutes(min);
 
-function slotsFor(durationMinutes: number) {
-  const last = openingHours.end - durationMinutes / 60;
-  return Array.from(
-    { length: Math.floor((last - openingHours.start) * 2) + 1 },
-    (_, i) => openingHours.start + i / 2,
-  );
-}
+export type PublicBusiness = {
+  slug: string;
+  name: string;
+  address: string;
+  closedDays: number[];
+};
 
-export function BookingWidget({ services }: { services: Service[] }) {
+export function BookingWidget({ business, services }: { business: PublicBusiness; services: Service[] }) {
   const [step, setStep] = useState(0);
   const [service, setService] = useState<Service | null>(null);
   const [monthOffset, setMonthOffset] = useState(0);
@@ -104,8 +100,21 @@ export function BookingWidget({ services }: { services: Service[] }) {
   const [time, setTime] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
-  const [done, setDone] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [done, setDone] = useState<{ staffName: string } | null>(null);
+  const [slots, setSlots] = useState<{ start: number; available: boolean }[] | null>(null);
+  const [loadingSlots, startLoadingSlots] = useTransition();
+  const [submitting, startSubmitting] = useTransition();
+
+  function loadSlots(svc: Service, d: Day) {
+    setSlots(null);
+    startLoadingSlots(async () => {
+      const res = await getSlots(business.slug, svc.id, toIsoDay(d));
+      setSlots(res.slots);
+    });
+  }
 
   function reset() {
     setStep(0);
@@ -114,8 +123,11 @@ export function BookingWidget({ services }: { services: Service[] }) {
     setTime(null);
     setName("");
     setEmail("");
+    setPhone("");
     setErrors({});
-    setDone(false);
+    setFormError(null);
+    setDone(null);
+    setSlots(null);
     setMonthOffset(0);
   }
 
@@ -125,10 +137,29 @@ export function BookingWidget({ services }: { services: Service[] }) {
     if (!name.trim()) next.name = "Please enter your name.";
     if (!/^\S+@\S+\.\S+$/.test(email)) next.email = "Please enter a valid email address.";
     setErrors(next);
-    if (Object.keys(next).length === 0) {
-      // TODO: send the booking to your API here.
-      setDone(true);
-    }
+    setFormError(null);
+    if (Object.keys(next).length || !service || !date || time === null) return;
+    startSubmitting(async () => {
+      const res = await createBooking(business.slug, {
+        serviceId: service.id,
+        date: toIsoDay(date),
+        start: time,
+        name,
+        email,
+        phone,
+      });
+      if (res.ok) {
+        setDone({ staffName: res.staffName });
+        return;
+      }
+      if (res.fieldErrors) setErrors(res.fieldErrors);
+      if (res.error) setFormError(res.error);
+      if (res.slotTaken) {
+        setTime(null);
+        setStep(2);
+        loadSlots(service, date);
+      }
+    });
   }
 
   const today = useToday();
@@ -149,8 +180,8 @@ export function BookingWidget({ services }: { services: Service[] }) {
             <Scissors className="size-5" aria-hidden="true" />
           </span>
           <div>
-            <p className="font-semibold">Luma Hair Studio</p>
-            <p className="text-xs text-muted-foreground">218 Valencia St, San Francisco</p>
+            <p className="font-semibold">{business.name}</p>
+            {business.address && <p className="text-xs text-muted-foreground">{business.address}</p>}
           </div>
         </div>
         <dl className="mt-6 space-y-4 text-sm">
@@ -179,7 +210,7 @@ export function BookingWidget({ services }: { services: Service[] }) {
             <p className="mt-2 max-w-md text-muted-foreground">
               {service.name} on{" "}
               {formatDay(date, { weekday: "long", month: "long", day: "numeric" })} at{" "}
-              {formatTime(time)}. A confirmation is on its way to {email}.
+              {formatTime(time)} with {done.staffName}. A confirmation is on its way to {email}.
             </p>
             <Button className="mt-8" variant="secondary" onClick={reset}>
               Book another appointment
@@ -214,7 +245,10 @@ export function BookingWidget({ services }: { services: Service[] }) {
             {step > 0 && (
               <button
                 type="button"
-                onClick={() => setStep(step - 1)}
+                onClick={() => {
+                  setFormError(null);
+                  setStep(step - 1);
+                }}
                 className="mt-6 inline-flex items-center gap-1 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" /> Back
@@ -297,13 +331,14 @@ export function BookingWidget({ services }: { services: Service[] }) {
                         <span key={i}>
                           <button
                             type="button"
-                            disabled={isClosed(c, today)}
+                            disabled={isClosed(c, today, business.closedDays)}
                             aria-pressed={date?.day === c.day && date.month === c.month && date.year === c.year}
                             aria-label={formatDay(c, { weekday: "long", month: "long", day: "numeric" })}
                             onClick={() => {
                               setDate(c);
                               setTime(null);
                               setStep(2);
+                              if (service) loadSlots(service, c);
                             }}
                             className={cn(
                               "flex aspect-square w-full items-center justify-center rounded-full text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -322,7 +357,11 @@ export function BookingWidget({ services }: { services: Service[] }) {
                     )}
                   </div>
                 </div>
-                <p className="mt-4 text-xs text-muted-foreground">Closed on Sundays.</p>
+                {business.closedDays.length > 0 && (
+                  <p className="mt-4 text-xs text-muted-foreground">
+                    Closed on {business.closedDays.map((d) => weekdaysSundayFirst[d]).join(", ")}.
+                  </p>
+                )}
               </div>
             )}
 
@@ -331,18 +370,33 @@ export function BookingWidget({ services }: { services: Service[] }) {
                 <legend className="text-xl font-bold">
                   Pick a time on {formatDay(date, { weekday: "short", month: "short", day: "numeric" })}
                 </legend>
-                {[
-                  { label: "Morning", filter: (h: number) => h < 12 },
-                  { label: "Afternoon", filter: (h: number) => h >= 12 },
+                {formError && (
+                  <p className="mt-4 rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger" role="alert">
+                    {formError}
+                  </p>
+                )}
+                {(loadingSlots || !slots) && (
+                  <p className="mt-6 inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Checking availability…
+                  </p>
+                )}
+                {!loadingSlots && slots && !slots.some((s) => s.available) && (
+                  <p className="mt-6 rounded-2xl border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
+                    No times left on this day. Go back and pick another date.
+                  </p>
+                )}
+                {!loadingSlots && slots && [
+                  { label: "Morning", filter: (m: number) => m < 12 * 60 },
+                  { label: "Afternoon", filter: (m: number) => m >= 12 * 60 },
                 ].map((group) => {
-                  const slots = slotsFor(service.duration).filter(group.filter);
-                  if (slots.length === 0) return null;
+                  const groupSlots = slots.filter((s) => group.filter(s.start));
+                  if (groupSlots.length === 0) return null;
                   return (
                     <div key={group.label} className="mt-6">
                       <p className="text-sm font-medium text-muted-foreground">{group.label}</p>
                       <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                        {slots.map((h) => {
-                          const taken = isSlotTaken(date, h);
+                        {groupSlots.map(({ start: h, available }) => {
+                          const taken = !available;
                           return (
                             <button
                               key={h}
@@ -380,15 +434,20 @@ export function BookingWidget({ services }: { services: Service[] }) {
                   <p className="font-semibold">{service.name}</p>
                   <p className="mt-1 text-muted-foreground">
                     {formatDay(date, { weekday: "long", month: "long", day: "numeric" })} at{" "}
-                    {formatTime(time)} · {formatDuration(service.duration)} with Maya
+                    {formatTime(time)} · {formatDuration(service.duration)}
                   </p>
                   <p className="mt-3 flex justify-between border-t border-border pt-3">
-                    <span>{service.deposit ? "Deposit due now" : "Pay at the salon"}</span>
+                    <span>{service.deposit ? "Deposit due now" : "Pay at your appointment"}</span>
                     <span className="font-semibold tabular-nums">
                       {formatCurrency(service.deposit ?? service.price)}
                     </span>
                   </p>
                 </div>
+                {formError && (
+                  <p className="mt-4 rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger" role="alert">
+                    {formError}
+                  </p>
+                )}
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="book-name">Full name</Label>
@@ -423,9 +482,26 @@ export function BookingWidget({ services }: { services: Service[] }) {
                       </p>
                     )}
                   </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="book-phone">
+                      Phone <span className="font-normal text-muted-foreground">(optional)</span>
+                    </Label>
+                    <Input
+                      id="book-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <Button type="submit" size="lg" className="mt-6 w-full sm:w-auto">
-                  <CalendarCheck className="size-4" aria-hidden="true" /> Confirm booking
+                <Button type="submit" size="lg" className="mt-6 w-full sm:w-auto" disabled={submitting}>
+                  {submitting ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                  )}
+                  Confirm booking
                 </Button>
                 <p className="mt-3 text-xs text-muted-foreground">
                   Free cancellation up to 24 hours before your appointment.

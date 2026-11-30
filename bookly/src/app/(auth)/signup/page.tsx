@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AuthForm, SocialButtons } from "@/components/auth-form";
+import { AuthForm } from "@/components/auth-form";
+import { FormSkeleton, OAuthButtons, RedirectIfSignedIn } from "../auth-extras";
 
 export const metadata: Metadata = { title: "Sign up" };
 
@@ -14,8 +16,11 @@ export default function SignupPage() {
           Log in
         </Link>
       </p>
-      <SocialButtons />
-      <AuthForm mode="signup" />
+      <Suspense fallback={<FormSkeleton />}>
+        <RedirectIfSignedIn />
+        <OAuthButtons />
+        <AuthForm mode="signup" />
+      </Suspense>
       <p className="mt-6 text-xs text-muted-foreground">
         By signing up you agree to our{" "}
         <Link href="/terms" className="underline">
