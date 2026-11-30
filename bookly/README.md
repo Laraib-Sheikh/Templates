@@ -37,21 +37,33 @@ Built with **Next.js 16**, **React 19**, **TypeScript** and **Tailwind CSS 4**, 
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org) 20.9 or newer.
+You need [Node.js](https://nodejs.org) 20.9 or newer and a Postgres database (a free [Neon](https://neon.tech) database works well).
 
 ```bash
 npm install
+cp .env.example .env.local   # then set DATABASE_URL
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. On first run the app creates its tables and seeds a demo salon with a year of bookings.
+Click **Explore the demo account** on the login page, or sign up to get your own empty business.
 
-To build for production:
+### Deploying to Vercel
 
-```bash
-npm run build
-npm start
-```
+Add these in **Project → Settings → Environment Variables**, then redeploy:
+
+- `DATABASE_URL`: your Postgres connection string
+- `APP_URL`: your site URL, e.g. `https://your-app.vercel.app`
+
+Without `DATABASE_URL` every sign-up, login and booking returns a 500 error.
+
+### What's real
+
+- **Auth**: email + password (scrypt hashes), database sessions in httpOnly cookies, password reset by email, rate-limited login, optional Google/GitHub sign-in, `src/proxy.ts` guarding `/dashboard`
+- **Booking page** (`/book/<your-link>`): live availability, staff auto-assignment, double-booking protection, confirmation email
+- **Dashboard**: stats, calendar (add, check in, complete, no-show, cancel, reschedule), services and clients CRUD, team, settings, plan limits
+- **Email**: printed to the server log until you set `RESEND_API_KEY`
+- **Payments** are not connected: `changePlan` in `src/app/actions/account.ts` is where Stripe would go
 
 ## Customizing
 
