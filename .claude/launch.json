@@ -1,0 +1,156 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "saas-starter",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "saas-starter",
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "neon-landing",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "neon-landing",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3001"
+      ],
+      "port": 3001
+    },
+    {
+      "name": "quill-ai",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "quill-ai",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3002"
+      ],
+      "port": 3002
+    },
+    {
+      "name": "pipeline-crm",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "pipeline-crm",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3003"
+      ],
+      "port": 3003
+    },
+    {
+      "name": "taskflow",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "taskflow",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3004"
+      ],
+      "port": 3004
+    },
+    {
+      "name": "ledgerly",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "ledgerly",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3005"
+      ],
+      "port": 3005
+    },
+    {
+      "name": "bookly",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "bookly",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3006"
+      ],
+      "port": 3006
+    },
+    {
+      "name": "learnhub",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "learnhub",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3007"
+      ],
+      "port": 3007
+    },
+    {
+      "name": "mailwave",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "mailwave",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3008"
+      ],
+      "port": 3008
+    },
+    {
+      "name": "cipher-security",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "cipher-security",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3009"
+      ],
+      "port": 3009
+    },
+    {
+      "name": "dev-neon-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "C:/new project/Dev-Neon",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3200"
+      ],
+      "port": 3200
+    }
+  ]
+}

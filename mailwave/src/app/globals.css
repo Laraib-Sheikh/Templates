@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+/*
+ * ─── Design tokens ────────────────────────────────────────────────
+ * Change `--neon` to recolor the whole template (buttons, glows, charts,
+ * highlights) and `--wave-2` for the secondary wave color.
+ * Try #3dfcff (cyan), #c6ff3d (lime) or #ffb13d (amber).
+ */
+:root {
+  --bg: #07060a;
+  --surface: #0f0d14;
+  --surface-2: #17141e;
+  --line: #262130;
+  --text: #f6f2f8;
+  --dim: #9a91a6;
+  --faint: #5a5266;
+  --neon: #ff3df2;
+  --neon-ink: #19021a; /* text on top of neon */
+  --wave-2: #8b5cff; /* secondary wave / chart color */
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-dim: var(--dim);
+  --color-faint: var(--faint);
+  --color-neon: var(--neon);
+  --color-neon-ink: var(--neon-ink);
+  --color-wave-2: var(--wave-2);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
+  --animate-flow-down: flow-down 0.9s linear infinite;
+  --animate-dash: dash 1s linear infinite;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes flow-down {
+    from { background-position: 0 0; }
+    to { background-position: 0 16px; }
+  }
+  @keyframes dash {
+    to { stroke-dashoffset: -16; }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  }
+  ::selection {
+    background: var(--neon);
+    color: var(--neon-ink);
+  }
+}
+
+@layer utilities {
+  .neon-glow {
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--neon) 60%, transparent),
+      0 0 24px -4px color-mix(in oklab, var(--neon) 55%, transparent);
+  }
+  .text-glow {
+    text-shadow: 0 0 28px color-mix(in oklab, var(--neon) 45%, transparent);
+  }
+  /* Dashed vertical connector that "flows" downward (automation builder). */
+  .flow-line {
+    background-image: repeating-linear-gradient(to bottom, var(--neon) 0 6px, transparent 6px 16px);
+  }
+  .bg-dots {
+    background-image: radial-gradient(var(--line) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+}
+
+/* Reveal-on-scroll (see components/effects.tsx) */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+/* Above-the-fold content animates with CSS only, so it never waits for JavaScript. */
+.reveal-now {
+  animation: reveal-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes reveal-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .reveal-now {
+    animation: none;
+  }
+  .animate-marquee,
+  .animate-flow-down,
+  .animate-dash,
+  .animate-pulse-dot {
+    animation: none;
+  }
+}

@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/* Dark mode follows the `.dark` class on <html> (set by ThemeToggle). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * ─── Design tokens ────────────────────────────────────────────────
+ * Rebrand the whole template by editing these values.
+ * `--brand` drives buttons, links, focus rings and charts.
+ */
+:root {
+  --background: #fbfaf7;
+  --foreground: #0f1f1d;
+  --muted: #f2f0ea;
+  --muted-foreground: #586663;
+  --card: #ffffff;
+  --border: #e3dfd5;
+  --brand: #0f766e;
+  --brand-hover: #115e59;
+  --brand-foreground: #ffffff;
+  --brand-soft: #e3f3f0;
+  --accent: #c2410c; /* warm accent for highlights and expense data */
+  --accent-soft: #fdeee4;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #c81e1e;
+  --ring: #14b8a6;
+}
+
+.dark {
+  --background: #091312;
+  --foreground: #e6efed;
+  --muted: #12201e;
+  --muted-foreground: #93a6a2;
+  --card: #0d1a18;
+  --border: #213330;
+  --brand: #2dd4bf;
+  --brand-hover: #5eead4;
+  --brand-foreground: #04201c;
+  --brand-soft: #0e2e2a;
+  --accent: #fb923c;
+  --accent-soft: #2f1a0e;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --ring: #2dd4bf;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-geist-mono);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+    /* Finance UI: every number lines up in columns. */
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: var(--brand-soft);
+  }
+}
